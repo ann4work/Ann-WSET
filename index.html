@@ -114,13 +114,10 @@
   .gprof{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;line-height:1.45;margin-top:12px}
   .gprof b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-top:3px}
   .rlist{display:flex;flex-wrap:wrap;gap:6px}
-  .borders path{fill:none;stroke:var(--border);vector-effect:non-scaling-stroke;stroke-width:.5}
-  .relief{pointer-events:none}
-  .ctr{fill:none;stroke:#7a4f28;vector-effect:non-scaling-stroke;stroke-width:.55;opacity:.5;pointer-events:none}
-  .ctr.m1000,.ctr.m2000{stroke-width:.85;opacity:.6}
-  .clbl{font-family:Inter,sans-serif;font-weight:600;fill:#6a4524;paint-order:stroke;stroke:rgba(250,244,230,.9);pointer-events:none}
-  .hramp{height:10px;border-radius:3px;margin:6px 0 2px;background:linear-gradient(90deg,#d6e0c4 0%,#e8e5c2 12.5%,#ecd9a8 25%,#e2c48c 40%,#dab77f 50%,#c69b69 62.5%,#b38760 75%,#a07a60 83%,#aca098 97%,#b9afa8 100%)}
-  .hticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)}
+  .borders .minor{fill:none;stroke:#b3a18a;vector-effect:non-scaling-stroke;stroke-width:.6;pointer-events:none}
+  .borders .halo{fill:none;stroke:#fbf7ef;stroke-opacity:.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  .borders .line{fill:none;stroke:#5a4636;stroke-linecap:butt;stroke-linejoin:round;pointer-events:none}
+  .clabel{font-family:Inter,sans-serif;font-weight:600;fill:#8a7660;paint-order:stroke;stroke:#d8c6a8;stroke-linejoin:round;text-transform:uppercase;pointer-events:none;text-anchor:middle;dominant-baseline:middle}
   .belt{fill:#c9962a;opacity:.08;pointer-events:none}
   .lat{fill:none;stroke:#8aa0ab;vector-effect:non-scaling-stroke;stroke-width:.6;stroke-dasharray:2 3;pointer-events:none}
   .lat.major{stroke:#5f7783;stroke-width:.8;stroke-dasharray:none}
@@ -129,9 +126,6 @@
   .axis text.edge{fill:#8a6214}
   .river{fill:none;stroke:#4f88ad;vector-effect:non-scaling-stroke;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.9;pointer-events:none}
   .rlbl{font-family:Inter,sans-serif;font-style:italic;font-weight:500;fill:#2f6489;paint-order:stroke;stroke:rgba(255,255,255,.85);pointer-events:none}
-  .mtn{cursor:pointer}
-  .mtn text{font-family:Inter,sans-serif;font-weight:600;fill:#6a4524;paint-order:stroke;stroke:rgba(255,250,240,.9)}
-  .mtn .tri{fill:#8a5a2e;stroke:#fff}
   .layers{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
   .layers label{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer;min-height:26px}
   .layers input{width:18px;height:18px;accent-color:var(--ink);margin:0}
@@ -199,6 +193,7 @@
 <script src="extras.js"></script>
 <script src="terrain.js"></script>
 <script src="quiz.js"></script>
+<script src="drills.js"></script>
 <script>
 (function(){
   const R = window.REGIONS;
@@ -244,11 +239,13 @@
   const WINE_COUNTRIES = new Set(["France","Germany","Italy","Spain","Portugal","Hungary","United States of America","Chile","Argentina","South Africa","Australia","New Zealand"]);
 
   const state = { weak:false, heat:false, grape:null, tasted:false, quiz:false, sel:null, revealed:false, k:1, t:d3.zoomIdentity };
-  const LAYERS = {terrain:true, contours:true, rivers:true, mountains:true, lat:true};
-  try{ Object.assign(LAYERS, JSON.parse(localStorage.getItem("wsetLayers")||"{}")); }catch(e){}
+  const LAYERS = {rivers:true, lat:true};
+  try{ const sv = JSON.parse(localStorage.getItem("wsetLayers")||"{}"); ["rivers","lat"].forEach(k=>{ if(k in sv) LAYERS[k] = !!sv[k]; }); }catch(e){}
 
   // Region tests: results kept in this browser only
   const QUIZ = window.QUIZ||{};
+  const DRILLS = window.DRILLS||[];
+  DRILLS.forEach(d=>{ QUIZ[d.id] = d.qs; });
   let TESTS = {};
   try{ TESTS = JSON.parse(localStorage.getItem("wsetTests")||"{}")||{}; }catch(e){ TESTS = {}; }
   function saveTests(){ try{ localStorage.setItem("wsetTests", JSON.stringify(TESTS)); }catch(e){} }
@@ -260,10 +257,9 @@
   leg.innerHTML = `<div class="layers" id="legKey" style="border-top:none;margin-top:0;padding-top:0"></div>`
     + `<div><span class="swring"></span>Tasted in class</div>`
     + `<div class="layers"><div class="ltitle">Show on map</div>`
-    + [["terrain","Terrain shading and height colours"],["contours","Height lines (contours)"],["mountains","Mountain names"],["rivers","Rivers"],["lat","Latitude lines"]]
+    + [["rivers","Rivers"],["lat","Latitude lines"]]
         .map(([k,l])=>`<label><input type="checkbox" data-layer="${k}"${LAYERS[k]?" checked":""}>${l}</label>`).join("")
-    + `<div class="rule" style="margin-top:8px">Height above sea level</div><div class="hramp"></div><div class="hticks"><span>0</span><span>500</span><span>1,000</span><span>2,000</span><span>3,500+ m</span></div>`
-    + `<div class="rule">Zoomed out, heights are averaged over about 9 km, so narrow hills show lower than they are. Zoom in on a wine area and the map switches to about 300 m detail, with height lines every 500 m, then every 100 m as you zoom closer. The gold dashed lines mark 30° and 50°, where most vineyards sit. Tutor's rule of thumb: every 100 m up is about 0.6°C cooler, so altitude can do what latitude does.</div><div class="rule" style="font-size:10.5px">Elevation: NOAA ETOPO 2022; Terrain Tiles on AWS Open Data (from SRTM and other public surveys); Natural Earth.</div></div>`;
+    + `<div class="rule" style="margin-top:8px">Dashed brown lines are country borders. The gold dashed lines mark 30° and 50°, where most vineyards sit.</div></div>`;
   function drawKey(){
     const k = document.getElementById("legKey");
     k.innerHTML = state.heat
@@ -284,11 +280,10 @@
   const wrap = document.getElementById("mapwrap");
   const svg = d3.select("#map");
   const g = svg.append("g");
-  const gLand = g.append("g"), gRelief = g.append("g").attr("class","relief"), gDetail = g.append("g").attr("class","relief"), gBorder = g.append("g").attr("class","borders"),
-        gCtr = g.append("g"), gCLbl = g.append("g"), gCtrD = g.append("g"), gCLblD = g.append("g"), gBelt = g.append("g"), gLat = g.append("g"), gRiver = g.append("g"), gRLbl = g.append("g"),
-        gMtn = g.append("g"), gPins = g.append("g"), gLbl = g.append("g");
+  const gLand = g.append("g"), gBelt = g.append("g"), gLat = g.append("g"), gRiver = g.append("g"), gBorder = g.append("g").attr("class","borders"),
+        gRLbl = g.append("g"), gCLab = g.append("g"), gPins = g.append("g"), gLbl = g.append("g");
   const gAxis = svg.append("g").attr("class","axis");
-  const MTNS = window.MOUNTAINS||[], LAND = window.LAND||{};
+  const LAND = window.LAND||{};
   let W = wrap.clientWidth, H = wrap.clientHeight;
   const projection = d3.geoNaturalEarth1();
   const path = d3.geoPath(projection);
@@ -297,7 +292,8 @@
 
   const zoom = d3.zoom().scaleExtent([1,160])
     .translateExtent([[-W*0.25,-H*0.25],[W*1.25,H*1.25]])
-    .on("zoom", ev => { g.attr("transform", ev.transform); state.k = ev.transform.k; state.t = ev.transform; resize(); });
+    .on("zoom", ev => { g.attr("transform", ev.transform); state.k = ev.transform.k; state.t = ev.transform; resize(); })
+    .on("end", ()=> placeCountryLabels());
   svg.call(zoom).on("dblclick.zoom", null);
 
   // Pins
@@ -324,30 +320,14 @@
     // terrain layers
     gLat.selectAll("path").style("display", d => !LAYERS.lat ? "none" : (d%10===0 || (d%5===0 && k>=5) || k>=18) ? null : "none");
     gBelt.style("display", LAYERS.lat ? null : "none");
-    gRelief.style("display", LAYERS.terrain ? null : "none");
-    gDetail.style("display", LAYERS.terrain ? null : "none");
-    updateDetail();
     gRiver.style("display", LAYERS.rivers ? null : "none");
-    const cmin = {250:12, 500:6, 1000:3, 1500:6, 2000:3, 3000:3};
-    const closeUp = k >= 12 && DETAIL.some(inView);
-    gCtr.style("display", LAYERS.contours && !closeUp ? null : "none");
-    gCtrD.style("display", LAYERS.contours && k >= 12 ? null : "none");
-    gCtrD.selectAll("path").style("display", d => (d.properties.m % 500 === 0 || k >= 55) ? null : "none");
-    gCLblD.style("display", LAYERS.contours && k >= 45 ? null : "none");
-    gCLblD.selectAll("text").style("font-size", (9/k)+"px").attr("stroke-width", 2.5/k)
-      .style("display", l => (l.m % 500 === 0 || k >= 90) ? null : "none");
-    gCtr.selectAll("path").style("display", d => k >= cmin[d.properties.m] ? null : "none");
-    gCLbl.style("display", LAYERS.contours && !closeUp && k >= 12 ? null : "none");
-    gCLbl.selectAll("text").style("font-size", (9/k)+"px").attr("stroke-width", 2.5/k)
-      .style("display", d => k >= Math.max(12, cmin[d.m]) ? null : "none");
+    // country borders: same on-screen weight at every zoom
+    const bw = Math.min(2.2, 1.1 + Math.log2(k)*0.25), dl = Math.min(7, 4 + Math.log2(k)*0.6);
+    gBorder.select(".halo").attr("stroke-width", (bw+2)/k);
+    gBorder.select(".line").attr("stroke-width", bw/k).attr("stroke-dasharray", `${dl/k} ${dl*0.6/k}`);
     gRLbl.style("display", LAYERS.rivers ? null : "none");
     gRLbl.selectAll("text").style("font-size", (10/k)+"px").attr("stroke-width", 2.5/k).attr("dx", 4/k).attr("dy", -4/k)
       .style("display", k>=5 ? null : "none");
-    gMtn.style("display", LAYERS.mountains ? null : "none");
-    mtns.style("display", d => k>=d.k ? null : "none");
-    mtns.select(".tri").attr("d", `M0,${-5/k}L${4.5/k},${3/k}L${-4.5/k},${3/k}Z`).attr("stroke-width", 0.8/k);
-    mtns.select("text").style("font-size", (Math.min(12, 10 + Math.log2(k)*0.3)/k)+"px").attr("stroke-width", 3/k).attr("dx", 7/k).attr("dy", 4/k);
-    mtns.select(".hit").attr("r", 12/k);
     drawAxis();
   }
 
@@ -358,26 +338,92 @@
     gLand.selectAll("path").data(countries).join("path")
       .attr("class", d=>"country" + (WINE_COUNTRIES.has(d.properties.name) ? " wine":""))
       .attr("d", path);
-    gBorder.selectAll("path").data(countries).join("path").attr("d", path);
+    CF = countries.filter(f=> WINE_COUNTRIES.has(f.properties.name)).map(f=>{
+      let geom = f.geometry;
+      if(geom.type === "MultiPolygon"){
+        const main = geom.coordinates.map(c=>({type:"Polygon", coordinates:c})).sort((a,b)=> d3.geoArea(b) - d3.geoArea(a));
+        geom = main[0];
+      }
+      const m = {type:"Feature", id:f.id, geometry:geom, properties:f.properties};
+      m.label = CL_NAME[f.properties.name] || f.properties.name; return m;
+    });
+    BORDER_LINES = topojson.mesh(topo, topo.objects.countries, (a,b)=> a !== b);
+    clabs = gCLab.selectAll("text").data(CF, d=>d.id).join("text").attr("class","clabel").text(d=>d.label).style("display","none");
+    const isW = f => WINE_COUNTRIES.has(f.properties.name);
+    const other = topojson.mesh(topo, topo.objects.countries, (a,b)=> a !== b && !isW(a) && !isW(b));
+    const mesh = topojson.mesh(topo, topo.objects.countries, (a,b)=> a !== b && (isW(a) || isW(b)));
+    gBorder.append("path").attr("class","minor").datum(other).attr("d", path);
+    gBorder.append("path").attr("class","halo").datum(mesh).attr("d", path);
+    gBorder.append("path").attr("class","line").datum(mesh).attr("d", path);
+    resize(); placeCountryLabels();
   });
 
-  // Shaded relief (Natural Earth), pre-projected into the same projection
-  let TILES = [];
-  fetch("relief/tiles.json").then(r=>r.json()).then(t=>{
-    TILES = t;
-    gRelief.selectAll("image").data(TILES).join("image")
-      .attr("href", d=>d.src).attr("preserveAspectRatio","none");
-    placeRelief();
-  }).catch(()=>{});
-  function placeRelief(){
-    const K = projection.scale(), [tx,ty] = projection.translate();
-    gDetail.selectAll("image")
-      .attr("x", d=>tx + d.x0*K).attr("y", d=>ty - d.y1*K)
-      .attr("width", d=>d.w*K).attr("height", d=>d.h*K);
-    gRelief.selectAll("image")
-      .attr("x", d=>tx + d.x0*K).attr("y", d=>ty - d.y1*K)
-      .attr("width", d=>d.w*K).attr("height", d=>d.h*K);
+
+  // Country labels: large and muted. After each zoom they're placed automatically inside
+  // the visible part of each wine country, clear of pins, region names, river names and buttons.
+  const CL_NAME = {"United States of America":"USA"};
+  let CF = [], BORDER_LINES = null;
+  const measure = document.createElement("canvas").getContext("2d");
+  function textW(str, fs){ measure.font = `600 ${fs}px Inter, sans-serif`; return measure.measureText(str.toUpperCase()).width + fs*0.22*(str.length-1); }
+  function placeCountryLabels(){
+    if(!CF.length) return;
+    const k = state.k, t = state.t, W = wrap.clientWidth, H = wrap.clientHeight;   // live size (rows above and below can change it)
+    const fs = Math.max(9, Math.min(16, 9 + 2.2*Math.log2(k)));
+    // Paint each wine country in its own colour, and the borders in blue, on a hidden canvas;
+    // reading pixels back tells us what lies under any point on screen (fast, even on a phone).
+    const cv = placeCountryLabels.cv || (placeCountryLabels.cv = document.createElement("canvas"));
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d", {willReadFrequently:true});
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
+    ctx.setTransform(k,0,0,k,t.x,t.y);
+    const cpath = d3.geoPath(projection, ctx);
+    CF.forEach((f,i)=>{ ctx.beginPath(); cpath(f); ctx.fillStyle = `rgb(${(i+1)*16},0,0)`; ctx.fill(); });
+    if(BORDER_LINES){ ctx.beginPath(); cpath(BORDER_LINES); ctx.lineWidth = 4/k; ctx.strokeStyle = "rgb(0,0,255)"; ctx.stroke(); }
+    const px = ctx.getImageData(0,0,W,H).data;
+    const at = (x,y)=>{ x = Math.round(x); y = Math.round(y); if(x<0||y<0||x>=W||y>=H) return -1;
+      const o = (y*W+x)*4; if(px[o+3] < 250 || px[o+2] > 60) return -1; const i = Math.round(px[o]/16)-1; return i; };
+    const sv = svg.node().getBoundingClientRect();
+    const obs = [];
+    const addR = (r,p)=>{ if(r.width||r.height) obs.push([r.left-sv.left-p, r.top-sv.top-p, r.right-sv.left+p, r.bottom-sv.top+p]); };
+    pins.each(function(){ if(!this.classList.contains("dim")) addR(this.querySelector(".dot").getBoundingClientRect(), 5); });
+    labels.each(function(){ if(this.style.display!=="none") addR(this.getBoundingClientRect(), 3); });
+    if(LAYERS.rivers) gRLbl.selectAll("text").each(function(){ if(this.style.display!=="none") addR(this.getBoundingClientRect(), 2); });
+    obs.push([0,0,74,46],[W-58,0,W,104]);              // Key button, zoom buttons
+    if(LAYERS.lat) obs.push([0,0,48,H]);               // latitude numbers
+    const hits = r => obs.some(o=> r[0]<o[2] && r[2]>o[0] && r[1]<o[3] && r[3]>o[1]);
+    const step = 10, pts = CF.map(()=>[]);
+    for(let y=step/2; y<H; y+=step) for(let x=step/2; x<W; x+=step){ const i = at(x,y); if(i>=0 && i<CF.length) pts[i].push([x,y]); }
+    const placed = [];
+    clabs.style("display","none");
+    CF.map((f,i)=>i).filter(i=>pts[i].length).sort((a,b)=> pts[a].length - pts[b].length).forEach(i=>{
+      const f = CF[i], P = pts[i];
+      const tw = textW(f.label, fs), th = fs*1.3;
+      if(P.length*step*step < tw*th*0.5) return;          // too small on screen for its name
+      const cx = d3.mean(P, p=>p[0]), cy = d3.mean(P, p=>p[1]);
+      let best = null;
+      for(const need of [1, 0.9, 0.6, 0.4]){ if(best) break;
+        for(const [rot, w, h, pen] of [[0, tw, th, 0], [-90, th, tw, 14]]){
+          for(const [x,y] of P){
+            const r = [x-w/2, y-h/2, x+w/2, y+h/2];
+            if(r[0]<6 || r[1]<6 || r[2]>W-6 || r[3]>H-8) continue;
+            if(hits(r) || placed.some(o=> r[0]<o[2] && r[2]>o[0] && r[1]<o[3] && r[3]>o[1])) continue;
+            let inside = 0, tot = 0;
+            for(let yy=r[1]+1; yy<=r[3]; yy+=5) for(let xx=r[0]+1; xx<=r[2]; xx+=5){ tot++; if(at(xx,yy)===i) inside++; }
+            const frac = inside/tot; if(frac < need) continue;
+            const score = frac*100 - pen - Math.hypot(x-cx, y-cy)/8;
+            if(!best || score > best.score) best = {score, x, y, rot, r};
+          }
+        }
+      }
+      if(!best) return;
+      placed.push(best.r);
+      const m = t.invert([best.x, best.y]);
+      clabs.filter(d=>d.id===f.id).style("display", null)
+        .attr("transform", `translate(${m[0]},${m[1]}) rotate(${best.rot})`)
+        .style("font-size", (fs/k)+"px").style("letter-spacing", (fs*0.22/k)+"px").style("stroke-width", (2.5/k)+"px");
+    });
   }
+  let clabs = gCLab.selectAll("text");
 
   // Latitude lines: parallels are straight in this projection
   const LATS = d3.range(-60, 76, 1);
@@ -402,65 +448,6 @@
       .text(d=> d.l===0 ? "Equator" : Math.abs(d.l)+"°"+(d.l>0?"N":"S"));
   }
 
-  // Close-up relief and height lines for each wine area (Terrain Tiles, ~300 m), loaded only when zoomed in
-  let DETAIL = [];
-  fetch("relief/detail.json").then(r=>r.json()).then(t=>{
-    DETAIL = t;
-    gDetail.selectAll("image").data(DETAIL).join("image").attr("preserveAspectRatio","none");
-    placeRelief(); resize();
-  }).catch(()=>{});
-  function tileRect(d){
-    const K = projection.scale(), [tx,ty] = projection.translate();
-    return [tx + d.x0*K, ty - d.y1*K, d.w*K, d.h*K];
-  }
-  function inView(d){
-    const t = state.t, [x,y,w,h] = tileRect(d);
-    const vx0 = t.invertX(0), vx1 = t.invertX(W), vy0 = t.invertY(0), vy1 = t.invertY(H);
-    return x < vx1 && x+w > vx0 && y < vy1 && y+h > vy0;
-  }
-  function updateDetail(){
-    const k = state.k;
-    if(LAYERS.terrain && k >= 8){
-      gDetail.selectAll("image").each(function(d){ if(!d.loaded && inView(d)){ d.loaded = true; this.setAttribute("href", d.src); } });
-    }
-    if(LAYERS.contours && k >= 12){
-      DETAIL.forEach(d=>{
-        if(d.cLoaded || !inView(d)) return;
-        d.cLoaded = true;
-        fetch(d.contours).then(r=>r.json()).then(fc=>{
-          const gp = gCtrD.append("g");
-          gp.selectAll("path").data(fc.features).join("path").attr("class", f=>"ctr m"+f.properties.m).attr("d", path);
-          // one label per height per ~35 km square, so the map doesn't fill with numbers
-          const seen = new Set(), lab = [];
-          fc.features.filter(f=>f.geometry.coordinates.length>=20).forEach(f=>{
-            const c = f.geometry.coordinates[Math.floor(f.geometry.coordinates.length/2)];
-            const key = f.properties.m + ":" + Math.floor(c[0]/0.45) + ":" + Math.floor(c[1]/0.32);
-            if(seen.has(key)) return; seen.add(key);
-            lab.push({m:f.properties.m, lon:c[0], lat:c[1]});
-          });
-          gCLblD.append("g").selectAll("text").data(lab).join("text").attr("class","clbl").attr("text-anchor","middle")
-            .text(l=>l.m.toLocaleString("en")+" m")
-            .attr("x", l=>projection([l.lon,l.lat])[0]).attr("y", l=>projection([l.lon,l.lat])[1]);
-          resize();
-        }).catch(()=>{ d.cLoaded = false; });
-      });
-    }
-  }
-
-  // Height lines (contours) from ETOPO 2022
-  fetch("contours.json").then(r=>r.json()).then(fc=>{
-    gCtr.selectAll("path").data(fc.features).join("path").attr("class", d=>"ctr m"+d.properties.m).attr("d", path);
-    const lab = fc.features.filter(f=>f.geometry.coordinates.length>=10).map(f=>{
-      const c = f.geometry.coordinates[Math.floor(f.geometry.coordinates.length/2)];
-      return {m:f.properties.m, lon:c[0], lat:c[1]};
-    });
-    gCLbl.selectAll("text").data(lab).join("text").attr("class","clbl").attr("text-anchor","middle").text(d=>d.m.toLocaleString("en")+" m");
-    placeContourLabels(); resize();
-  }).catch(()=>{});
-  function placeContourLabels(){
-    gCLbl.selectAll("text").attr("x", d=>projection([d.lon,d.lat])[0]).attr("y", d=>projection([d.lon,d.lat])[1]);
-  }
-
   // Rivers
   fetch("rivers.json").then(r=>r.json()).then(fc=>{
     gRiver.selectAll("path").data(fc.features).join("path").attr("class","river").attr("d", path);
@@ -477,14 +464,6 @@
       .attr("dx", 4/state.k).attr("dy", -4/state.k);
   }
 
-  // Mountains
-  MTNS.forEach(m=>{ m.xy = projection([m.lon, m.lat]); });
-  const mtns = gMtn.selectAll("g.mtn").data(MTNS).join("g").attr("class","mtn")
-    .attr("transform", d=>`translate(${d.xy[0]},${d.xy[1]})`)
-    .on("click", (ev,d)=>{ ev.stopPropagation(); openMountain(d); });
-  mtns.append("circle").attr("class","hit").attr("fill","transparent");
-  mtns.append("path").attr("class","tri");
-  mtns.append("text").text(d=>d.name);
   drawLat();
 
   // Zoom helpers
@@ -565,6 +544,7 @@
   function apply(){
     pins.classed("dim", isDim);
     resize();
+    placeCountryLabels();
     const n = R.filter(d=>!isDim(d)).length;
     const parts = [];
     if(state.grape) parts.push(state.grape);
@@ -613,19 +593,6 @@
       <div class="latbar" aria-hidden="true"><div class="track"></div><div class="beltz" style="left:${pct(30)}%;width:${pct(50)-pct(30)}%"></div>
       <div class="tk" style="left:${pct(30)}%">30°</div><div class="tk" style="left:${pct(50)}%">50°</div>
       <div class="dotl" style="left:${pct(a)}%"></div></div></div><div class="latnote">${note}</div></div>`;
-  }
-  function openMountain(m){
-    state.sel = null; pins.classed("sel", false);
-    body.innerHTML = `
-      <h2>${esc(m.name)}</h2>
-      <div class="meta"><span>Mountains / hills</span><span>·</span><span>${Math.abs(m.lat).toFixed(1)}°${m.lat>=0?"N":"S"}</span></div>
-      <div class="sec"><h3>Why it matters for wine</h3><p>${esc(m.why)}</p><div class="srcnote">${SRC[m.src]}</div></div>
-      <button class="reveal" id="mZoom">Zoom in here</button>`;
-    card.classList.add("open"); card.scrollTop = 0;
-    document.getElementById("mZoom").onclick = ()=>{
-      const k = Math.max(state.k, Math.min(40, m.k*2.2));
-      svg.transition().duration(650).call(zoom.transform, d3.zoomIdentity.translate(W/2 - k*m.xy[0], H*0.32 - k*m.xy[1]).scale(k));
-    };
   }
   function openGrape(name, from){
     const gp = GRAPES[name];
@@ -686,15 +653,16 @@
     card.classList.add("open");
     showQ();
   }
-  function regionName(id){ const r = R.find(x=>x.id===id); return r ? r.name : id; }
+  function regionName(id){ const r = R.find(x=>x.id===id); if(r) return r.name; const d = DRILLS.find(x=>x.id===id); return d ? d.name : id; }
+  function backTo(reg){ if(!reg) closeCard(); else if(reg.drill) openExam(); else select(reg); }
   function showQ(){
     const it = T.items[T.i], q = QUIZ[it.rid][it.qi];
     const opts = [q.a, ...q.w.map(x=>x[0])];
-    const shown = q.fixed ? opts.slice().sort() : shuffle(opts);
+    const shown = q.fixed ? opts.slice().sort((x,y)=> (/^(None|All) of/.test(x)) - (/^(None|All) of/.test(y)) || x.localeCompare(y)) : shuffle(opts);
     body.innerHTML = `
       <button class="back" id="tBack">‹ ${T.region ? "Back to " + esc(T.region.name) : "Stop test"}</button>
       <h2>${esc(T.title)}</h2>
-      <div class="meta"><span>Question ${T.i+1} of ${T.items.length}</span><span>·</span><span>${esc(q.lo)}</span>${T.region ? "" : `<span>·</span><span>${esc(regionName(it.rid))}</span>`}</div>
+      <div class="meta"><span>Question ${T.i+1} of ${T.items.length}</span><span>·</span><span>${esc(q.lo)}</span>${T.region && !T.region.mixed ? "" : `<span>·</span><span>${esc(regionName(it.rid))}</span>`}</div>
       <div class="tq">${esc(q.q)}</div>
       ${shown.map((o,k)=>`<button class="topt" data-k="${k}">${esc(o)}</button>`).join("")}
       <div id="tRes"></div>`;
@@ -735,17 +703,17 @@
       <div style="font:650 34px Fraunces,Georgia,serif;margin-top:6px">${T.score}/${n} <span style="font-size:20px;color:var(--muted)">${pct}%</span></div>
       <div class="tbar"><i style="width:${pct}%"></i></div>
       <div class="tline">The distinction line is 85%. ${esc(verdict)}</div>
-      ${T.missed.length ? `<div class="sec"><h3>To review</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.45">${T.missed.map(m=>`<li>${T.region ? "" : esc(regionName(m.rid)) + ": "}${esc(QUIZ[m.rid][m.qi].q.split("\n")[0])}</li>`).join("")}</ul></div>` : ""}
+      ${T.missed.length ? `<div class="sec"><h3>To review</h3><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.45">${T.missed.map(m=>`<li>${T.region && !T.region.mixed ? "" : esc(regionName(m.rid)) + ": "}${esc(QUIZ[m.rid][m.qi].q.split("\n")[0])}</li>`).join("")}</ul></div>` : ""}
       <button class="reveal" id="tAgain">Try again</button>
       <button class="reveal ghost" id="tDone">${T.region ? "Back to " + esc(T.region.name) : "Close"}</button>
-      <div class="tline" style="margin-top:10px">Regions where you miss a question show under Weak spots until you get it right.</div>`;
+      <div class="tline" style="margin-top:10px">${T.region && T.region.drill ? "Missed questions show as 'to retry' in the drill list and come up first in Mixed focus." : "Regions where you miss a question show under Weak spots until you get it right."}</div>`;
     card.scrollTop = 0;
     const again = T.items, title = T.title, region = T.region;
     document.getElementById("tAgain").onclick = ()=> startTest(shuffle(again), title, region);
-    document.getElementById("tDone").onclick = ()=>{ const reg = T.region; T = null; if(reg) select(reg); else closeCard(); apply(); };
+    document.getElementById("tDone").onclick = ()=>{ const reg = T.region; T = null; apply(); backTo(reg); };
     apply();
   }
-  function endTestEarly(){ const reg = T && T.region; T = null; apply(); if(reg) select(reg); else closeCard(); }
+  function endTestEarly(){ const reg = T && T.region; T = null; apply(); backTo(reg); }
   function testView(){
     const t = state.t;
     const vis = R.filter(d=> QUIZ[d.id] && !isDim(d) && (()=>{ const x = t.applyX(d.xy[0]), y = t.applyY(d.xy[1]); return x>=0 && x<=W && y>=0 && y<=H; })());
@@ -775,6 +743,12 @@
     body.innerHTML = `
       <h2>Exam guide</h2>
       <div class="meta"><span>Tuesday 1 December</span><span>·</span><span>50 questions, 60 minutes</span></div>
+      ${DRILLS.length ? `<div class="sec"><h3>Focus drills</h3>
+        <div class="xnote" style="margin:0 0 6px">Extra questions on your Mock 1 misses and the topics the tutor said will be asked.</div>
+        <button class="reveal" id="drillMix">Mixed focus · 20 random questions</button>
+        ${DRILLS.map(d=>{ const t = TESTS[d.id]; const miss = t && t.missed && t.missed.length;
+          return `<button class="reveal ghost" data-drill="${esc(d.id)}" style="text-align:left;padding:10px 14px"><b>${esc(d.name)}</b> · ${d.qs.length} questions${t && t.last!=null ? ` · last ${t.last}/${d.qs.length}` : ""}${miss ? ` · ${miss} to retry` : ""}<div style="font-weight:500;font-size:12px;color:var(--muted);margin-top:2px">${esc(d.note)}</div></button>`; }).join("")}
+      </div>` : ""}
       <div class="sec"><h3>Questions per learning outcome</h3>
         <table class="xt"><tbody>${LOS.map(l=>`<tr><td><b>${l[0]}</b><div style="color:var(--muted)">${esc(l[1])}</div><div class="lobar" style="width:${l[2]/19*100}%"></div></td><td class="n">${l[2]}</td></tr>`).join("")}</tbody></table>
         <div class="xnote">LO3 + LO4 = 31 of 50 (62%): grapes and regions are the exam. LO6 sounded like 5 in class; the spec says 4 — check p.19 of your copy.</div></div>
@@ -795,6 +769,17 @@
         <div class="xnote">Sherry: Fino ~15% under flor (pale, bread, almond) · Oloroso ~17%, oxidative (walnut, caramel) · Amontillado = both · PX = sun-dried, sweet · Pale Cream = sweetened Fino, Cream = sweetened Oloroso.<br>Port: Ruby (basic) · Reserve Ruby · LBV and Vintage (the only single-year ports) · Tawny (oxidative) · 10/20/30/40 Year = average age · Vintage must be decanted.</div></div></details>
       <div class="xnote" style="margin-top:12px">From study-notes/07 (final session, 24 Nov). Serving temperatures are the standard Level 2 bands — check them against your textbook table.</div>`;
     card.classList.add("open"); card.scrollTop = 0;
+    body.querySelectorAll("[data-drill]").forEach(b=> b.onclick = ()=>{
+      const d = DRILLS.find(x=>x.id===b.dataset.drill);
+      startTest(shuffle(d.qs.map((_,i)=>({rid:d.id, qi:i}))), d.name, {id:d.id, name:"Exam guide", drill:true});
+    });
+    const mix = document.getElementById("drillMix");
+    if(mix) mix.onclick = ()=>{
+      const pool = DRILLS.flatMap(d=> d.qs.map((_,i)=>({rid:d.id, qi:i})));
+      const missed = pool.filter(it=> TESTS[it.rid] && (TESTS[it.rid].missed||[]).includes(it.qi));
+      const rest = shuffle(pool.filter(it=> !missed.includes(it)));
+      startTest(shuffle(shuffle(missed).slice(0,10).concat(rest).slice(0,20)), "Mixed focus", {id:"d-mix", name:"Exam guide", drill:true, mixed:true});
+    };
   }
   document.getElementById("tExam").onclick = e => { e.stopPropagation(); openExam(); };
 
@@ -810,12 +795,7 @@
     gLand.selectAll("path").attr("d", path);
     gBorder.selectAll("path").attr("d", path);
     gRiver.selectAll("path").attr("d", path);
-    gCtr.selectAll("path").attr("d", path); placeContourLabels();
-    gCtrD.selectAll("path").attr("d", path);
-    gCLblD.selectAll("text").attr("x", l=>projection([l.lon,l.lat])[0]).attr("y", l=>projection([l.lon,l.lat])[1]);
-    placeRelief(); drawLat(); placeRiverLabels();
-    MTNS.forEach(m=>{ m.xy = projection([m.lon, m.lat]); });
-    mtns.attr("transform", d=>`translate(${d.xy[0]},${d.xy[1]})`);
+    drawLat(); placeRiverLabels();
     zoom.translateExtent([[-W*0.25,-H*0.25],[W*1.25,H*1.25]]);
     svg.call(zoom.transform, d3.zoomIdentity);
   });

@@ -326,9 +326,9 @@ languedoc: [
       ["Sweet and botrytised","That's Sauternes."],
       ["Lean, high in acidity and herbaceous","That's a cool-climate style."]]},
   {lo:"LO1", src:"Notes", q:"Why can Languedoc make large volumes of ripe, inexpensive wine?",
-   a:"Its hot, sunny climate ripens big crops reliably every year",
+   a:"Its warm, sunny climate ripens big crops reliably every year",
    why:"Reliable heat means ripe fruit at high yields, so vintages vary less and costs stay low.",
-   w:[["A cool climate slows ripening and concentrates flavour","Languedoc is hot, not cool."],
+   w:[["A cool climate slows ripening and concentrates flavour","Languedoc is warm and sunny, not cool."],
       ["Steep terraces force hand-harvesting","That would raise costs, not lower them."],
       ["Noble rot appears every autumn","That's Sauternes, and it's slow and costly."]]}
 ],
@@ -604,7 +604,7 @@ mosel: [
 rheingau: [
   {lo:"LO3", src:"Notes", q:"Compared with Mosel, Rheingau Riesling is usually:",
    a:"Drier, with a bit more body",
-   why:"Rheingau's vineyards are angled onto the Rhine, so they're a little warmer and the wines are drier and fuller.",
+   why:"Rheingau's slopes face south onto the Rhine. Its Riesling is usually drier, with a bit more body than the Mosel's.",
    w:[["Sweeter and lighter","That describes Mosel."],
       ["Always sweet, from botrytis","Only the BA and TBA levels rely on botrytis."],
       ["Oaked and buttery","German Riesling is unoaked."]]},
